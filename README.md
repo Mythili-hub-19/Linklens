@@ -11,7 +11,7 @@ LinkLens is a web-based security awareness tool that analyzes URLs and messages 
 
 ## 🚀 Try LinkLens Live
 
-### 👉 [OPEN LINKLENS — LIVE DEMO](https://linklens-36fb.onrender.com)
+### 👉 [OPEN LINKLENS — LIVE DEMO](https://linklens-app-0uu2.onrender.com)
 
 **No installation required!** Open the live website, enter a suspicious URL or message, and click **Analyze Threat** to see the results.
 
@@ -37,7 +37,7 @@ LinkLens is a web-based security awareness tool that analyzes URLs and messages 
 
 ## 🎯 How to Use
 
-1. Open the [LinkLens Live Website](https://linklens-36fb.onrender.com).
+1. Open the [LinkLens Live Website](https://linklens-app-0uu2.onrender.com).
 2. Enter a URL, a suspicious message, or a message containing a link.
 3. Click **Analyze Threat**.
 4. Review the risk score, risk level, and detected warning signs.
@@ -207,6 +207,8 @@ Linklens/
 ## 👩‍💻 Contributors
 
 - **Yukta** — [@Yukta-devlane-18](https://github.com/Yukta-devlane-18)
+- **Kaushiki** — [@kaushi-12](https://github.com/kaushi-12)
+- **Mythili** — [@Mythili-hub-19](https://github.com/Mythili-hub-19)
 
 ## ⚠️ Disclaimer
 
@@ -224,4 +226,4 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 **Built for safer browsing and phishing awareness. 🔐**
 
-### 🔗 [Try LinkLens Live](https://linklens-36fb.onrender.com)
+### 🔗 [Try LinkLens Live](https://linklens-app-0uu2.onrender.com)

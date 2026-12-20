@@ -1,277 +1,448 @@
+# ============================================================
+# MEMBER 3 — LINKLENS DETECTION ENGINE
+# ============================================================
 
-# =========================================================
-# MEMBER 3 - DETECTION | Python
-# Job: Analyze messages and URLs for suspicious indicators.
-# =========================================================
-
+import ipaddress
 import re
+
 from urllib.parse import urlparse
 
-# ---------- Detection lists ----------
 
-URGENT_WORDS = [
-    "urgent", "immediately", "account blocked",
-    "suspended", "within 24 hours", "act now"
-]
+# Matches: http(s):// links, www. links, and scheme-less links such as
+# bit.ly/abc or paypal-secure-login.xyz/verify (but not e-mail addresses)
+_TLDS = (
+    "com|net|org|info|biz|xyz|top|click|link|online|site|shop|live|club|"
+    "work|support|zip|mov|tk|ml|ga|cf|gq|in|co|io|me|ly|gl|gd|is|us|uk|ru|cn"
+)
 
-SECRET_WORDS = [
-    "password", "login", "verify your account",
-    "otp", "bank details", "account details"
-]
+URL_PATTERN = re.compile(
+    r"https?://[^\s<>\"']+"
+    r"|www\.[^\s<>\"']+"
+    r"|(?<![@\w./-])(?:[a-z0-9-]+\.)+(?:" + _TLDS + r")\b(?:/[^\s<>\"']*)?",
+    re.IGNORECASE
+)
 
-BAD_ENDINGS = [
-    ".xyz", ".top", ".click", ".tk",
-    ".ml", ".gq", ".zip"
-]
 
-SHORTENERS = [
-    "bit.ly", "tinyurl.com", "t.co",
-    "goo.gl", "is.gd", "cutt.ly"
-]
-
-BRANDS = [
-    "paypal", "google", "amazon", "apple",
-    "microsoft", "facebook", "netflix",
-    "paytm", "hdfc", "icici"
-]
-
-LINK_WORDS = [
-    "login", "verify", "secure", "update",
-    "account", "password", "bank",
-    "free", "gift", "prize", "bonus"
+URGENCY_WORDS = [
+    "urgent",
+    "immediately",
+    "account blocked",
+    "suspended",
+    "within 24 hours",
+    "act now"
 ]
 
 
-# ---------- Main detection function ----------
+CREDENTIAL_WORDS = [
+    "password",
+    "login",
+    "verify your account",
+    "otp",
+    "bank details",
+    "account details",
+    "confirm your identity"
+]
+
+
+PAYMENT_WORDS = [
+    "payment",
+    "pay now",
+    "transfer money",
+    "credit card",
+    "upi",
+    "refund",
+    "billing"
+]
+
+
+PRIZE_WORDS = [
+    "you won",
+    "free gift",
+    "lottery",
+    "claim your prize",
+    "winner",
+    "giveaway"
+]
+
+
+SHORT_DOMAINS = {
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "is.gd",
+    "ow.ly",
+    "buff.ly"
+}
+
+
+# TLDs that are heavily abused for throw-away phishing sites
+SUSPICIOUS_TLDS = {
+    "xyz",
+    "top",
+    "click",
+    "zip",
+    "mov",
+    "tk",
+    "ml",
+    "ga",
+    "cf",
+    "gq",
+    "work"
+}
+
+
+# FIX (Member 3): match whole words/phrases only.
+# The old code used "word in text", so "stupid" matched "upi",
+# "hotpot" matched "otp" and harmless text scored High Risk.
+
+def _word_pattern(words):
+
+    return re.compile(
+        r"(?<!\w)(?:"
+        + "|".join(re.escape(word) for word in words)
+        + r")(?!\w)"
+    )
+
+
+URGENCY_PATTERN = _word_pattern(URGENCY_WORDS)
+
+CREDENTIAL_PATTERN = _word_pattern(CREDENTIAL_WORDS)
+
+PAYMENT_PATTERN = _word_pattern(PAYMENT_WORDS)
+
+PRIZE_PATTERN = _word_pattern(PRIZE_WORDS)
+
+
+
+
+# ============================================================
+# HELPER FUNCTION
+# MEMBER 3
+# ============================================================
+
+def add_warning(warnings, message):
+
+    if message not in warnings:
+
+        warnings.append(message)
+
+
+
+
+# ============================================================
+# MAIN DETECTION FUNCTION
+# MEMBER 3
+# ============================================================
 
 def analyze_input(user_input):
 
-    text = user_input.strip().lower()
+    if (
+        not isinstance(user_input, str)
+        or not user_input.strip()
+    ):
 
-    if not text:
-        return {
-            "error": "Please enter a message or URL."
-        }
+        raise ValueError(
+            "Input must be a non-empty string."
+        )
 
-    score = 0
+    text = user_input.strip()
+
+    lowered = text.lower()
+
+    risk_score = 0
+
     warnings = []
 
-    def add_warning(points, message):
-        nonlocal score
+    matched_signals = []
 
-        score += points
+    # --------------------------------------------------------
+    # RULE 1 — URGENCY DETECTION
+    # --------------------------------------------------------
 
-        if message not in warnings:
-            warnings.append(message)
+    if URGENCY_PATTERN.search(lowered):
 
-    # ---------- PART A: MESSAGE ANALYSIS ----------
+        risk_score += 15
 
-    message = re.sub(
-        r"(?:https?://|www\.)\S+",
-        "",
-        text
-    )
+        add_warning(
+            warnings,
+            "Urgent or threatening language detected."
+        )
 
-    for word in URGENT_WORDS:
-        if word in message:
-            add_warning(
-                15,
-                "Urgent or threatening language detected (+15)"
-            )
-            break
+        matched_signals.append(
+            "urgency_language"
+        )
 
-    for word in SECRET_WORDS:
-        if word in message:
-            add_warning(
-                25,
-                "Possible request for sensitive information (+25)"
-            )
-            break
+    # --------------------------------------------------------
+    # RULE 2 — CREDENTIAL DETECTION
+    # --------------------------------------------------------
 
-    # ---------- PART B: URL EXTRACTION ----------
+    if CREDENTIAL_PATTERN.search(lowered):
 
-    links = re.findall(
-        r"(?:https?://|www\.)[^\s<>\"']+|"
-        r"\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s<>\"']*)?",
-        text
-    )
+        risk_score += 25
 
-    # Remove common punctuation from extracted links
-    links = [
-        link.rstrip(".,!?;:)]}")
-        for link in links
-    ]
+        add_warning(
+            warnings,
+            "Possible request for sensitive information."
+        )
 
-    # Remove duplicate links
-    links = list(dict.fromkeys(links))
+        matched_signals.append(
+            "credential_request"
+        )
 
-    for original_link in links:
+    # --------------------------------------------------------
+    # RULE 3 — PAYMENT DETECTION
+    # --------------------------------------------------------
 
-        typed_http = original_link.startswith("http://")
+    if PAYMENT_PATTERN.search(lowered):
 
-        link = original_link
+        risk_score += 20
 
-        if link.startswith("www."):
-            link = "http://" + link
+        add_warning(
+            warnings,
+            "Financial or payment-related language detected."
+        )
 
-        elif not link.startswith(("http://", "https://")):
-            link = "http://" + link
+        matched_signals.append(
+            "payment_language"
+        )
+
+    # --------------------------------------------------------
+    # RULE 4 — PRIZE DETECTION
+    # --------------------------------------------------------
+
+    if PRIZE_PATTERN.search(lowered):
+
+        risk_score += 15
+
+        add_warning(
+            warnings,
+            "Possible prize or reward scam language detected."
+        )
+
+        matched_signals.append(
+            "prize_language"
+        )
+
+    # --------------------------------------------------------
+    # RULE 5 — URL DETECTION
+    # --------------------------------------------------------
+
+    found_urls = URL_PATTERN.findall(text)
+
+    normalized_urls = []
+
+    for raw_url in found_urls:
+
+        candidate = raw_url.rstrip(
+            ".,!?;:)]}"
+        )
+
+        # FIX (Member 3): scheme-less links get "//" (not "http://"),
+        # otherwise every www./bare link was wrongly flagged as plain HTTP.
+        # FIX (Member 3): malformed URLs such as "http://[abc" used to
+        # raise ValueError and crash the whole request with a 500 error.
+
+        if re.match(r"https?://", candidate, re.IGNORECASE):
+
+            parse_target = candidate
+
+        else:
+
+            parse_target = "//" + candidate
 
         try:
-            parsed = urlparse(link)
-            host = parsed.hostname or ""
+
+            parsed = urlparse(parse_target)
+
+            hostname = (
+                parsed.hostname or ""
+            ).lower().rstrip(".")
 
         except ValueError:
+
+            risk_score += 10
+
+            add_warning(
+                warnings,
+                "Malformed URL detected."
+            )
+
+            matched_signals.append(
+                "malformed_url"
+            )
+
             continue
 
-        if "." not in host:
+        if not hostname:
+
             continue
 
-        host = host.lower()
+        normalized_urls.append(candidate)
 
-        # Rule 1: IP address instead of domain
-        if re.fullmatch(
-            r"\d{1,3}(?:\.\d{1,3}){3}",
-            host
-        ):
-            add_warning(
-                30,
-                "Uses an IP address instead of a website name (+30)"
-            )
+        # IP ADDRESS CHECK
+        try:
 
-        # Rule 2: @ symbol
-        if "@" in link:
-            add_warning(
-                25,
-                "Contains an '@' symbol which may hide the destination (+25)"
-            )
+            ipaddress.ip_address(hostname)
 
-        # Rule 3: HTTP instead of HTTPS
-        if typed_http:
-            add_warning(
-                15,
-                "Uses HTTP instead of HTTPS (+15)"
-            )
-
-        # Rule 4: Long URL
-        if len(original_link) > 75:
-            add_warning(
-                10,
-                "Very long URL (+10)"
-            )
-
-        # Rule 5: Multiple hyphens
-        if host.count("-") >= 2:
-            add_warning(
-                10,
-                "Multiple hyphens in website name (+10)"
-            )
-
-        # Rule 6: Risky domain endings
-        for ending in BAD_ENDINGS:
-
-            if host.endswith(ending):
-                add_warning(
-                    15,
-                    "Risky website ending " + ending + " (+15)"
-                )
-                break
-
-        # Rule 7: URL shorteners
-        if host in SHORTENERS:
-            add_warning(
-                15,
-                "Short link hides its final destination (+15)"
-            )
-
-        # Rule 8: Suspicious URL words
-        found = [
-            word for word in LINK_WORDS
-            if word in original_link
-        ]
-
-        if found:
-            points = min(len(found) * 8, 24)
+            risk_score += 30
 
             add_warning(
-                points,
-                "Suspicious URL words: "
-                + ", ".join(found)
-                + " (+" + str(points) + ")"
+                warnings,
+                "URL uses an IP address instead of a normal domain."
             )
 
-        # Rule 9: Brand impersonation indicators
-        parts = host.split(".")
+            matched_signals.append(
+                "ip_address_host"
+            )
 
-        main_name = parts[-2] if len(parts) >= 2 else ""
+        except ValueError:
 
+            pass
+
+        # HTTP CHECK
+        if parsed.scheme.lower() == "http":
+
+            risk_score += 10
+
+            add_warning(
+                warnings,
+                "URL uses an unencrypted HTTP connection."
+            )
+
+            matched_signals.append(
+                "http_scheme"
+            )
+
+        # SHORTENED URL CHECK
+        if hostname in SHORT_DOMAINS:
+
+            risk_score += 20
+
+            add_warning(
+                warnings,
+                "Shortened URL detected. Its final destination is hidden."
+            )
+
+            matched_signals.append(
+                "shortened_url"
+            )
+
+        # UNUSUAL @ SYMBOL
+        if "@" in parsed.netloc:
+
+            risk_score += 25
+
+            add_warning(
+                warnings,
+                "URL contains an unusual @ symbol."
+            )
+
+            matched_signals.append(
+                "at_symbol_in_url"
+            )
+
+        # PUNYCODE CHECK
         if (
-            main_name in ["co", "com", "org", "net", "gov", "ac"]
-            and len(parts) >= 3
+            hostname.startswith("xn--")
+            or ".xn--" in hostname
         ):
-            main_name = parts[-3]
 
-        for brand in BRANDS:
+            risk_score += 15
 
-            if (
-                brand in re.split(r"[.-]", host)
-                and main_name != brand
-            ):
-                add_warning(
-                    25,
-                    "Possible impersonation of " + brand + " (+25)"
-                )
-                break
+            add_warning(
+                warnings,
+                "Internationalized or punycode domain detected."
+            )
 
-    # ---------- PART C: RISK SCORE ----------
+            matched_signals.append(
+                "punycode_domain"
+            )
 
-    score = min(score, 100)
+        # UNUSUAL DOMAIN STRUCTURE
+        if (
+            len(hostname) > 45
+            or hostname.count("-") >= 4
+        ):
 
-    if score >= 50:
-        level = "Dangerous"
+            risk_score += 10
 
-    elif score >= 20:
-        level = "Suspicious"
+            add_warning(
+                warnings,
+                "Unusually structured domain name detected."
+            )
+
+            matched_signals.append(
+                "unusual_domain_structure"
+            )
+
+        # SUSPICIOUS TOP-LEVEL DOMAIN
+        if hostname.rsplit(".", 1)[-1] in SUSPICIOUS_TLDS:
+
+            risk_score += 10
+
+            add_warning(
+                warnings,
+                "Domain ends with a TLD often abused for phishing."
+            )
+
+            matched_signals.append(
+                "suspicious_tld"
+            )
+
+    # --------------------------------------------------------
+    # LIMIT SCORE
+    # --------------------------------------------------------
+
+    risk_score = min(
+        risk_score,
+        100
+    )
+
+    # --------------------------------------------------------
+    # RISK CLASSIFICATION
+    # --------------------------------------------------------
+
+    if risk_score >= 60:
+
+        risk_level = "High Risk"
+
+    elif risk_score >= 30:
+
+        risk_level = "Medium Risk"
 
     else:
-        level = "Safe"
+
+        risk_level = "Low Risk"
 
     if not warnings:
+
         warnings.append(
             "No suspicious patterns detected by the current rules."
         )
 
-    # ---------- PART D: PREVENTION TIPS ----------
 
-    if level == "Dangerous":
-
-        tips = [
-            "Avoid opening this suspicious link.",
-            "Never enter passwords or OTPs on unverified pages.",
-            "Verify the sender through an official channel."
-        ]
-
-    elif level == "Suspicious":
-
-        tips = [
-            "Check the website domain carefully.",
-            "Avoid sharing personal or banking information.",
-            "Verify the message before taking action."
-        ]
-
-    else:
-
-        tips = [
-            "No suspicious indicators were detected by current rules.",
-            "Check the website address before entering information.",
-            "Never share passwords or OTPs through messages."
-        ]
-
-    # ---------- PART E: JSON RESPONSE ----------
+    # --------------------------------------------------------
+    # RETURN STRUCTURED RESULT
+    # MEMBER 3
+    # --------------------------------------------------------
 
     return {
-        "risk_score": score,
-        "risk_level": level,
+
+        "risk_score": risk_score,
+
+        "risk_level": risk_level,
+
         "warnings": warnings,
-        "prevention_tips": tips
+
+        "matched_signals": sorted(
+            set(matched_signals)
+        ),
+
+        "detected_urls": normalized_urls,
+
+        "disclaimer": (
+            "Heuristic screening only. "
+            "A low score does not prove that content is safe."
+        )
+
     }

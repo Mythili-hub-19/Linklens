@@ -29,7 +29,11 @@ LinkLens is a web-based security awareness tool that analyzes URLs and messages 
 - 🛡️ **Prevention Tips:** Provides recommendations based on the analysis.
 - 🔍 **Link Extraction:** Analyzes links included in submitted messages.
 - 🖥️ **Interactive Interface:** Uses a dark-themed interface with a color-coded risk meter.
-- ⚡ **REST API:** Provides an API endpoint for submitting text for analysis.
+- 🤖 **AI Explanations:** Uses Google Gemini to explain each scan in plain language.
+- 💭 **AI Security Assistant:** Chat with an assistant about phishing and online safety, with saved conversations.
+- 🗂️ **Scan History:** Saves past analyses so they can be reviewed or deleted.
+- 📈 **Analytics:** Counts saved scans by risk level.
+- ⚡ **REST API:** Provides JSON endpoints for scanning, chat, history, and analytics.
 
 ## 🎯 How to Use
 
@@ -65,6 +69,8 @@ The actual risk score and warnings depend on the detection rules implemented in 
 | Web Framework | FastAPI |
 | Server | Uvicorn |
 | Detection Engine | Python, Regular Expressions, URL Parsing |
+| AI Integration | Google Gemini via `google-genai` |
+| Database | SQLite (`linklens.db`, created automatically) |
 | Frontend | HTML, CSS, JavaScript |
 | Deployment | Render |
 
@@ -109,19 +115,29 @@ https://linklens-36fb.onrender.com/docs
 
 The API documentation provides an interactive interface for exploring the available API endpoints.
 
-### Analyze Endpoint
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/health` | Checks that the server is running |
+| `POST` | `/api/analyze` | Analyzes a URL or message and returns the risk result with an AI explanation |
+| `GET` | `/api/history` | Lists saved scan results |
+| `DELETE` | `/api/history/{analysis_id}` | Deletes one saved scan result |
+| `POST` | `/api/chat` | Sends a message to the AI assistant (creates a conversation if none is given) |
+| `GET` | `/api/chat/conversations` | Lists saved chat conversations |
+| `GET` | `/api/chat/conversations/{conversation_id}` | Returns the messages in one conversation |
+| `DELETE` | `/api/chat/conversations/{conversation_id}` | Deletes one conversation |
+| `GET` | `/api/analytics` | Returns summary statistics for saved scans |
 
-`GET /analyze`
+### Example: Analyze a link
 
-| Parameter | Description |
-|---|---|
-| `text` | The URL, message, or text to analyze |
+```bash
+curl -X POST https://linklens-36fb.onrender.com/api/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"user_input": "http://paypal.secure-login.xyz/verify"}'
+```
 
-Example endpoint:
+The response includes the risk score, risk level, warning messages, prevention tips, the saved `analysis_id`, and the AI explanation.
 
-`https://linklens-36fb.onrender.com/analyze?text=example`
-
-The endpoint returns a JSON response containing the risk score, risk level, warning messages, and prevention tips.
+Input limits: scan text up to 10,000 characters, and chat messages up to 4,000 characters.
 
 ## 💻 Run Locally (Optional)
 
@@ -134,14 +150,30 @@ Judges can use the live demo without running any commands. Developers who want t
 ### Installation
 
 ```bash
-git clone https://github.com/Yukta-devlane-18/Linklens.git
+git clone https://github.com/Mythili-hub-19/Linklens.git
 cd Linklens
 pip install -r requirements.txt
+```
+
+### Configure the AI features (optional)
+
+The detection engine works without any setup. The AI explanations and chat need a Google Gemini API key:
+
+1. Copy `backend/.env.example` to `backend/.env`.
+2. Set `GEMINI_API_KEY` to your key from Google AI Studio.
+
+Never commit `backend/.env` to git. It is already listed in `.gitignore`.
+
+### Start the server
+
+```bash
 cd backend
 uvicorn main:app --reload
 ```
 
-Open `http://127.0.0.1:8000` in your browser.
+Open `http://127.0.0.1:8000` in your browser, or `http://127.0.0.1:8000/docs` for the API documentation.
+
+The first run creates `backend/linklens.db` automatically.
 
 ## 📁 Project Structure
 
@@ -152,8 +184,13 @@ Linklens/
 ├── requirements.txt
 ├── .gitignore
 └── backend/
-    ├── main.py
-    ├── detection.py
+    ├── .env.example
+    ├── .gitignore
+    ├── requirements.txt
+    ├── main.py           # FastAPI routes and app setup
+    ├── detection.py      # Rule-based URL and message detection
+    ├── ai_analysis.py    # Gemini integration (explanations and chat)
+    ├── database.py       # SQLite storage for scans, chats, and analytics
     └── static/
         ├── index.html
         ├── style.css
@@ -163,7 +200,6 @@ Linklens/
 ## 🔮 Future Improvements
 
 - Integration with real-time threat intelligence databases.
-- Persistent storage for previous analyses.
 - Automated tests for detection rules.
 - Improved detection accuracy and reduced false positives.
 - Additional URL and message analysis capabilities.

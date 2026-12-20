@@ -11,7 +11,7 @@ LinkLens is a web-based security awareness tool that analyzes URLs and messages 
 
 ## 🚀 Try LinkLens Live
 
-### 👉 [OPEN LINKLENS — LIVE DEMO](https://linklens-36fb.onrender.com)
+### 👉 [OPEN LINKLENS — LIVE DEMO](https://linklens-app-0uu2.onrender.com)
 
 **No installation required!** Open the live website, enter a suspicious URL or message, and click **Analyze Threat** to see the results.
 
@@ -37,7 +37,7 @@ LinkLens is a web-based security awareness tool that analyzes URLs and messages 
 
 ## 🎯 How to Use
 
-1. Open the [LinkLens Live Website](https://linklens-36fb.onrender.com).
+1. Open the [LinkLens Live Website](https://linklens-app-0uu2.onrender.com).
 2. Enter a URL, a suspicious message, or a message containing a link.
 3. Click **Analyze Threat**.
 4. Review the risk score, risk level, and detected warning signs.
@@ -108,10 +108,10 @@ The application combines detected warning signs into a risk score capped at 100.
 ## 🌐 Live Application & API
 
 **Live Website:**  
-https://linklens-36fb.onrender.com
+https://linklens-app-0uu2.onrender.com
 
 **API Documentation:**  
-https://linklens-36fb.onrender.com/docs
+https://linklens-app-0uu2.onrender.com/docs
 
 The API documentation provides an interactive interface for exploring the available API endpoints.
 
@@ -130,7 +130,7 @@ The API documentation provides an interactive interface for exploring the availa
 ### Example: Analyze a link
 
 ```bash
-curl -X POST https://linklens-36fb.onrender.com/api/analyze \
+curl -X POST https://linklens-app-0uu2.onrender.com/api/analyze \
   -H "Content-Type: application/json" \
   -d '{"user_input": "http://paypal.secure-login.xyz/verify"}'
 ```
@@ -224,4 +224,4 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 **Built for safer browsing and phishing awareness. 🔐**
 
-### 🔗 [Try LinkLens Live](https://linklens-36fb.onrender.com)
+### 🔗 [Try LinkLens Live](https://linklens-app-0uu2.onrender.com)
